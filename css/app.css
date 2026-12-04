@@ -819,3 +819,13 @@ body.touring{overflow:hidden}
 
 .spot-name{margin:0 0 2px;font:700 12px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#667)}
 .spot-name+.spot-text{margin-top:0}
+
+/* hand log: result and review */
+.lg-res{font:700 18px var(--display);margin:0}.lg-res.good{color:var(--good)}.lg-res.bad{color:var(--bad)}
+.lg-pots{margin:4px 0;padding-left:18px}
+.lg-review{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.lg-review h3{margin:0 0 6px}
+.lg-review ol{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.lg-rv{background:var(--sand);border-radius:12px;padding:10px 12px;border-left:4px solid var(--line);font-size:14px;line-height:1.45}
+.lg-rv>b{display:block;margin-bottom:2px}
+.lg-rv.good{border-left-color:var(--good)}.lg-rv.warn{border-left-color:var(--brass,#c9a227)}.lg-rv.bad{border-left-color:var(--bad)}
