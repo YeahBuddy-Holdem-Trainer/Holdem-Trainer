@@ -870,3 +870,7 @@ body.touring{overflow:hidden}
 .st-fill{background:var(--sand);border-radius:12px;padding:8px 10px;display:grid;gap:6px}
 .st-fill textarea{width:100%;font:13px var(--mono)}
 .st-photo{cursor:pointer}
+/* live table: action buttons in a 2 × 2 grid (Check takes the top row when there's no Fold) */
+.lv-panel .bb-main{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lv-panel .bb-main>.act{width:100%;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-panel .bb-main>.act:first-child:nth-last-child(3){grid-column:1/-1}
