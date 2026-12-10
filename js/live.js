@@ -43,6 +43,7 @@ const lvId = s => s.pid;   /* the actor id in the hand-log format: 'hero', a pla
 
 /* ---------- start a hand: a hand-log draft with every dealt player in it ---------- */
 function lvStart() {
+  if (typeof stTick === 'function' && lv.clk) stTick();
   const L = lvFromBtn(), hs = lvHeroSeat();
   if (hs < 0) return lvMsg('Sit yourself at the table first: tap an empty seat and choose "You".');
   if (L.length < 2) return lvMsg('Seat at least two players.');
@@ -206,9 +207,10 @@ function lvRender() {
   const top = `<div class="lv-top"><span class="small"><b>${lv.game === 'cash' ? 'Cash' : 'Tournament'}</b> ${lvFmt(lv.sb)}/${lvFmt(lv.bb)}${lv.anteType !== 'none' && +lv.ante ? ` · ante ${lvFmt(lv.ante)}${lv.anteType === 'bb' ? ' (BB)' : ''}` : ''}${lv.where ? ' · ' + esc(lv.where) : ''}</span>
     <span class="row"><span class="seg lv-show" role="group" aria-label="Show amounts in">${[['chips', 'Chips'], ...(lv.game === 'cash' ? [['money', '$']] : []), ['bb', 'BB']].map(([v, l]) => `<button type="button" data-show="${v}" aria-pressed="${lv.show === v || (v === 'chips' && lv.show === 'money' && lv.game !== 'cash')}">${l}</button>`).join('')}</span>
     ${H ? '' : '<button type="button" class="linkbtn" id="lv-settings">Table settings</button>'}</span></div>`;
-  el.innerHTML = `${top}<div class="rt rt-9 lv-table" id="lv-table">${t}</div><div id="lv-panel" class="panel lv-panel"></div>`;
+  el.innerHTML = `${top}${typeof stClockHTML === 'function' ? stClockHTML() : ''}<div class="rt rt-9 lv-table" id="lv-table">${t}</div><div id="lv-panel" class="panel lv-panel"></div>`;
   lvPanel(s, r);
   lvWire();
+  if (typeof stWire === 'function') stWire(el);
 }
 function lvPanel(s, r) {
   const P = $('lv-panel'), H = lv.h, note = lvNote ? `<p class="small bad" role="alert">${esc(lvNote)}</p>` : ''; lvNote = '';

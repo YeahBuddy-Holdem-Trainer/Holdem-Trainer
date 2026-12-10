@@ -851,3 +851,22 @@ body.touring{overflow:hidden}
 #lv-dlg-body{padding:16px 18px 18px;display:grid;gap:10px}
 #lv-dlg-body .field{display:grid;gap:4px}
 #lv-dlg-body hr{border:0;border-top:1px solid var(--line);width:100%}
+/* tournament level clock */
+.st-bar{background:var(--navy,#14203a);color:#fff;border-radius:14px;padding:10px 12px;margin:6px 0;display:grid;gap:4px}
+.st-bar.brk{background:#2f5d46}.st-bar.paused .st-time{opacity:.6}
+.st-bar.st-none{background:transparent;color:inherit;padding:2px 0;display:block}
+.st-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.st-lvl{font:700 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.st-time{font:800 26px var(--mono);font-variant-numeric:tabular-nums}
+.st-bl{font:700 16px var(--display)}
+.st-sub{opacity:.8}
+.st-ctl{gap:6px;align-items:center}.st-ctl .act{padding:6px 12px}.st-bar .act.ghost{color:#fff;border-color:#ffffff66;background:transparent}.st-bar .linkbtn{color:#fff}
+.st-list{display:grid;gap:8px}.st-item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--sand);border-radius:12px;padding:8px 10px}
+.st-table{display:grid;gap:4px;max-height:46vh;overflow:auto}
+.st-row{display:grid;grid-template-columns:28px 1fr 1fr 1fr 56px 24px;gap:4px;align-items:center}
+.st-row input{width:100%;padding:5px 6px;font:500 13px var(--mono)}
+.st-head{font:700 11px var(--body);color:var(--muted,#667);position:sticky;top:0;background:var(--paper,#fff)}
+.st-row.brk .st-brk{grid-column:2/5;font-weight:700;color:var(--good)}
+.st-fill{background:var(--sand);border-radius:12px;padding:8px 10px;display:grid;gap:6px}
+.st-fill textarea{width:100%;font:13px var(--mono)}
+.st-photo{cursor:pointer}
