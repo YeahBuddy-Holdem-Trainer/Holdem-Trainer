@@ -4,7 +4,7 @@
    The action clock: a shot clock for each decision, then an optional time bank shared across a lesson
    or a hand. Used by Master-level lessons and, when switched on, by the full-hand trainer. */
 const APPCFG_KEY = 'holdem-appcfg-v1';
-const APPCFG_DEF = { shot: 20, bankOn: false, bank: 30, fhOn: false, fhShot: 30 };
+const APPCFG_DEF = { shot: 20, bankOn: false, bank: 30, fhOn: false, fhShot: 30, liveAll: false };
 const APPCFG_LIM = { shot: [5, 120], bank: [5, 300], fhShot: [5, 180] };
 let APPCFG = (() => { try { return { ...APPCFG_DEF, ...JSON.parse(localStorage.getItem(APPCFG_KEY)) }; } catch (e) { return { ...APPCFG_DEF }; } })();
 function appCfgClean(c) {
@@ -56,7 +56,7 @@ function setRender() {
   $('set-clock-sum').innerHTML = `Master-level lessons: <b>${c.shot} s</b> a question. Time bank: <b>${c.bankOn ? c.bank + ' s' : 'off'}</b>. Full hands clock: <b>${c.fhOn ? c.fhShot + ' s a decision' : 'off'}</b>.`;
   $('set-admin').hidden = !admin;
   if (admin) {
-    $('set-shot').value = c.shot; $('set-bank-on').checked = c.bankOn; $('set-bank').value = c.bank; $('set-fh-on').checked = c.fhOn; $('set-fh').value = c.fhShot;
+    $('set-live-all').checked = c.liveAll; $('set-shot').value = c.shot; $('set-bank-on').checked = c.bankOn; $('set-bank').value = c.bank; $('set-fh-on').checked = c.fhOn; $('set-fh').value = c.fhShot;
     $('set-bank').disabled = !c.bankOn; $('set-fh').disabled = !c.fhOn; $('set-msg').textContent = '';
     let t = ''; try { t = localStorage.getItem(SHARE_KEY) || ''; } catch (e) {}
     $('set-share-text').value = t || shareDefault(); $('set-share-msg').textContent = ''; $('set-share-send').hidden = !navigator.share;
@@ -76,7 +76,7 @@ $('set-goal').onchange = e => { ln.goal = +e.target.value; lnSave(); lnMini(); i
 $('set-bank-on').onchange = e => { $('set-bank').disabled = !e.target.checked; };
 $('set-fh-on').onchange = e => { $('set-fh').disabled = !e.target.checked; };
 $('set-save').onclick = async () => {
-  const c = appCfgClean({ shot: $('set-shot').value, bankOn: $('set-bank-on').checked, bank: $('set-bank').value, fhOn: $('set-fh-on').checked, fhShot: $('set-fh').value });
+  const c = appCfgClean({ shot: $('set-shot').value, bankOn: $('set-bank-on').checked, bank: $('set-bank').value, fhOn: $('set-fh-on').checked, fhShot: $('set-fh').value, liveAll: $('set-live-all').checked });
   $('set-save').disabled = true; $('set-msg').textContent = 'Saving…';
   try { await cloud.saveConfig(c); appCfgApply(c); $('set-msg').textContent = 'Saved. Everyone gets these settings next time they open the app.'; }
   catch (err) { console.warn(err); $('set-msg').textContent = 'Couldn\'t save. Check that the Firestore rules include the config section.'; }

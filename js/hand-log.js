@@ -44,7 +44,7 @@ function lgAnte(h) {
 }
 
 /* ---------- replay the action: stacks cap every bet, uncalled chips go back, side pots, and who won ---------- */
-function lgReplay(h) {
+function lgReplay(h, openSt = null) {
   const actors = [{ id: 'hero', pos: h.hero.pos, stack: lgU(h, h.hero.stack), cards: h.hero.cards }, ...h.players.map(p => ({ id: p.pid, pos: p.pos, stack: lgU(h, p.stack), cards: p.cards || [] }))];
   const left = {}, put = {}, folded = new Set(), allin = new Set();
   for (const a of actors) { left[a.id] = a.stack > 0 ? a.stack : Infinity; put[a.id] = 0; }
@@ -88,12 +88,12 @@ function lgReplay(h) {
     }
     /* chips nobody matched go back to the player who bet them */
     const vals = Object.entries(inS).sort((p, q) => q[1] - p[1]);
-    if (vals.length > 1 && vals[0][1] > vals[1][1] + 1e-9 && !String(vals[0][0]).startsWith('blind:') && !folded.has(vals[0][0])) {
+    if (st !== openSt && vals.length > 1 && vals[0][1] > vals[1][1] + 1e-9 && !String(vals[0][0]).startsWith('blind:') && !folded.has(vals[0][0])) {
       const id = vals[0][0], back = vals[0][1] - vals[1][1];
       left[id] += back; put[id] -= back; live[id] -= back; pot -= back; if (left[id] > 0) allin.delete(id);
       refunds.push({ st, id, amt: back });
     }
-    out[st] = { rows, startPot, pot, bet };
+    out[st] = { rows, startPot, pot, bet, inS: { ...inS } };
     const liveIds = actors.filter(a => !folded.has(a.id)), canAct = liveIds.filter(a => !allin.has(a.id));
     if (closedAt == null && liveIds.length >= 2 && canAct.length <= 1 && rows.some(r => r.allin)) closedAt = LG_STREETS.findIndex(s => s[0] === st);
     if (liveIds.length <= 1) break;
