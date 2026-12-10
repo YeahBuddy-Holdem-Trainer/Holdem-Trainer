@@ -14,8 +14,9 @@ const lvCan = () => !!((typeof APPCFG !== 'undefined' && APPCFG.liveAll) || (win
 
 /* ---------- amounts: stored in chips, shown as chips, dollars (cash) or big blinds ---------- */
 const lvUnit = () => lv.show === 'bb' ? 'BB' : lv.show === 'money' && lv.game === 'cash' ? '$' : 'chips';
-const lvToDisp = x => lv.show === 'bb' ? x / lv.bb : lv.show === 'money' && lv.game === 'cash' ? x * lv.chip : x;
-const lvFromDisp = x => lv.show === 'bb' ? x * lv.bb : lv.show === 'money' && lv.game === 'cash' ? x / lv.chip : x;
+const lvBBnow = () => lv.h ? +lv.h.d.bb || lv.bb : lv.bb;   /* a hand keeps the blinds it was dealt with */
+const lvToDisp = x => lv.show === 'bb' ? x / lvBBnow() : lv.show === 'money' && lv.game === 'cash' ? x * lv.chip : x;
+const lvFromDisp = x => lv.show === 'bb' ? x * lvBBnow() : lv.show === 'money' && lv.game === 'cash' ? x / lv.chip : x;
 function lvFmt(x) {
   if (x == null || !isFinite(x)) return '–';
   const v = lvToDisp(x), n = Math.round(v * 100) / 100, s = n.toLocaleString(undefined, { maximumFractionDigits: lv.show === 'bb' ? 1 : 2 });
