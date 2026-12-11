@@ -874,3 +874,14 @@ body.touring{overflow:hidden}
 .lv-panel .bb-main{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lv-panel .bb-main>.act{width:100%;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv-panel .bb-main>.act:first-child:nth-last-child(3){grid-column:1/-1}
+
+/* live table: fast logging */
+kbd{display:inline-block;min-width:1.4em;padding:0 .35em;border:1px solid var(--line,#d9d2bf);border-bottom-width:2px;border-radius:5px;font:600 .8em/1.5 ui-monospace,monospace;text-align:center;background:var(--card,#fff);color:inherit}
+.lv-keys{margin-top:10px;line-height:1.9}
+@media (hover:none){.lv-keys,.act kbd{display:none}}
+.act kbd{margin-left:6px;opacity:.7}
+.lv-fold2me{width:100%;margin:0 0 8px}
+.lv-out{border:1px solid var(--line,#d9d2bf);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:rgba(201,162,75,.08)}
+.lv-out .row{flex-wrap:wrap;gap:6px}
+.lv-out .act{margin:0;padding:8px 12px}
+.lv-auto{display:flex;align-items:center;gap:6px;margin:8px 0}

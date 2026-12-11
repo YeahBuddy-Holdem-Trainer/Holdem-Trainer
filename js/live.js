@@ -107,6 +107,39 @@ function lvAct(act, to) {
   lvSave(); lvRender();
   if (H.stage === 'board') setTimeout(() => lvDealPrompt(), 50);
 }
+/* ---------- fast logging ---------- */
+/* everyone before you folds, in one step (one Undo puts them all back) */
+function lvFoldToMe() {
+  const H = lv.h; if (!H || H.stage !== 'act') return;
+  let s = lvStreetState(); if (!s.next || s.next === 'hero') return;
+  lvPush();
+  while (H.stage === 'act' && s.next && s.next !== 'hero') { H.d.streets[H.st].push({ who: s.next, act: 'fold' }); lvAdvance(); s = lvStreetState(); }
+  lvSave(); lvRender();
+  if (H.stage === 'board') setTimeout(lvDealPrompt, 50);
+  else if (H.stage === 'end') lvFinish();
+}
+/* you're out of the hand: pick who won, the rest is skipped and the hand saved */
+function lvQuickWin(win) {
+  const H = lv.h; if (!H) return;
+  lvPush();
+  const dlg = $('lg-cards'); if (dlg && dlg.open) { lgPickCb = null; dlg.close(); }
+  for (let guard = 0; guard < 80; guard++) {
+    if (H.stage === 'board') H.stage = 'act';
+    if (H.stage !== 'act') break;
+    const s = lvStreetState();
+    if (s.oneLeft) { H.stage = 'end'; break; }
+    if (!s.next) { lvAdvance(); continue; }
+    const cur = s.inS[s.next] || 0;
+    H.d.streets[H.st].push({ who: s.next, act: s.next === win ? (s.bet > cur + 1e-9 ? 'call' : 'check') : 'fold' });
+    lvAdvance();
+  }
+  if (H.stage === 'show') { const r = lgReplay(H.d); H.winners = r.pots.map(p => p.elig.includes(win) ? win : p.elig[0]); }
+  H.d.notes = (H.d.notes ? H.d.notes + ' ' : '') + 'Logged quickly: the action after you folded was skipped.';
+  lvFinish();
+}
+/* skip a hand you don't want to log; the button still moves on */
+function lvSkipHand() { const H = lv.h; if (!H) return; const L = H.L; lv.btn = L[1 % L.length]; lv.h = null; lv.hist = []; lv.last = null; lvSave(); lvRender(); if (lv.auto) setTimeout(lvStart, 50); }
+
 /* the board: pick the flop (3), turn or river; skipping is fine */
 function lvBoardIdx(st) { return st === 'flop' ? [0, 1, 2] : st === 'turn' ? [3] : st === 'river' ? [4] : []; }
 function lvDealPrompt() {
@@ -162,6 +195,7 @@ function lvFinish() {
   const busted = ids.filter(id => { const s = lv.seats[H.seatOf[id]]; return s && s.stack === 0 && d.game !== 'cash'; });
   lv.last = { id: hand.id, busted: busted.map(id => H.seatOf[id]) };
   lv.h = null; lv.hist = []; lvSave(); lvRender();
+  if (lv.auto) setTimeout(lvStart, 50);
 }
 function lvCancel() { lv.h = null; lv.hist = []; lvSave(); lvRender(); }
 function lvMoveBtn(dir) {
@@ -218,6 +252,7 @@ function lvPanel(s, r) {
   if (!H) {
     const last = lv.last && lgHands.find(h => h.id === lv.last.id);
     P.innerHTML = `${note}<div class="row lv-btns"><button type="button" class="act" id="lv-deal">Deal a hand</button>
+      <label class="lv-auto small"><input type="checkbox" id="lv-auto" ${lv.auto ? 'checked' : ''}> Deal the next hand as soon as one is saved</label>
       <span class="row lv-move"><span class="small muted">Button</span><button type="button" class="act ghost" data-mv="-1" aria-label="Move the button back">◀</button><button type="button" class="act ghost" data-mv="1" aria-label="Move the button on">▶</button></span></div>
       <p class="small muted">Tap an empty seat to add a player; tap a player to change their stack, move them, sit them out or remove them. The button moves on its own after each logged hand; use the arrows when a hand isn't logged.</p>
       ${last ? `<div class="lv-last"><h3>Last hand</h3>${lgAutoRes(last, lgReplay(last)).replace(/<p class="small muted">Worked out[^<]*<\/p>/, '')}${lgReviewHTML(last, lgReplay(last))}
@@ -231,24 +266,31 @@ function lvPanel(s, r) {
   let main = '';
   if (H.stage === 'act' && s && s.next) {
     const seat = lv.seats[H.seatOf[s.next]], left = s.r.left[s.next], cur = s.inS[s.next] || 0, toCall = Math.min(Math.max(0, s.bet - cur), left);
-    main = `<p class="lv-who"><b>${esc(lvName(seat))}</b> <span class="muted">(${H.pos[H.seatOf[s.next]]})</span> to act${s.bet > cur ? ` · ${lvFmt(toCall)} to call` : ''}</p><div id="lv-bar"></div>`;
-    P.innerHTML = note + mine + main + log + tools;
+    const heroIn = !r.folded.has('hero'), fastBtn = heroIn && s.next !== 'hero' ? `<button type="button" class="act ghost lv-fold2me" id="lv-f2m">Everyone folds to me <kbd>G</kbd></button>` : '';
+    main = (heroIn ? '' : lvOutBox(s.r)) + `<p class="lv-who"><b>${esc(lvName(seat))}</b> <span class="muted">(${H.pos[H.seatOf[s.next]]})</span> to act${s.bet > cur ? ` · ${lvFmt(toCall)} to call` : ''}</p>${fastBtn}<div id="lv-bar"></div>`;
+    P.innerHTML = note + mine + main + log + tools + LV_KEYS;
     lvBar($('lv-bar'), s, cur, left, toCall);
   } else if (H.stage === 'board') {
     const n = lvBoardIdx(H.st).length;
-    P.innerHTML = note + mine + `<p class="lv-who">Deal the <b>${H.st}</b>: tap ${n > 1 ? 'the three cards' : 'the card'} on the table.</p><div class="row"><button type="button" class="act" id="lv-pickb">Pick ${n > 1 ? 'the flop' : `the ${H.st}`}</button><button type="button" class="act ghost" id="lv-skipb">Skip, I don't know it</button></div>` + log + tools;
+    P.innerHTML = note + mine + (r.folded.has('hero') ? lvOutBox(r) : '') + `<p class="lv-who">Deal the <b>${H.st}</b>: tap ${n > 1 ? 'the three cards' : 'the card'} on the table.</p><div class="row"><button type="button" class="act" id="lv-pickb">Pick ${n > 1 ? 'the flop' : `the ${H.st}`}</button><button type="button" class="act ghost" id="lv-skipb">Skip, I don't know it</button></div>` + log + tools;
   } else if (H.stage === 'show' || H.stage === 'end') {
     const left = r.actors.filter(a => !r.folded.has(a.id));
-    P.innerHTML = note + mine + (H.stage === 'end' ? `<p class="lv-who"><b>${esc(lvName(lv.seats[H.seatOf[left[0].id]]))}</b> wins the pot.</p>` :
+    P.innerHTML = note + mine + (H.stage === 'end' ? `<p class="lv-who"><b>${esc(lvName(lv.seats[H.seatOf[left[0].id]]))}</b> ${left[0].id === 'hero' ? 'win' : 'wins'} the pot.</p>` :
       `<p class="lv-who">Showdown. Add any cards that were shown, so the hand can be scored:</p><div class="lv-shows">${left.filter(a => a.id !== 'hero').map(a => { const p = d.players.find(x => x.pid === a.id), c = (p.cards || []).filter(x => x != null);
         return `<div class="row"><span>${esc(lvName(lv.seats[H.seatOf[a.id]]))} <span class="muted">(${H.pos[H.seatOf[a.id]]})</span></span><span class="cards">${[0, 1].map(k => c[k] != null ? cardHTML(c[k], 'sm') : `<button type="button" class="lg-slot" data-lvshow="${a.id}"><span class="card empty sm"></span></button>`).join('')}</span></div>`; }).join('')}</div>`) +
-      `<div class="row"><button type="button" class="act" id="lv-finish">Save hand</button></div>` + log + tools;
+      `<div class="row"><button type="button" class="act" id="lv-finish">Save hand <kbd>Enter</kbd></button></div>` + log + tools;
   } else if (H.stage === 'winners') {
     P.innerHTML = note + `<p class="lv-who">Who won? Not every hand was shown, so pick the winner of each pot.</p>${r.pots.map((p, i) => `<label class="field"><span>${r.pots.length > 1 ? (i ? 'Side pot' : 'Main pot') : 'Pot'} ${lvFmt(p.amt)}</span><select data-win="${i}"><option value="">Choose…</option>${p.elig.map(id => `<option value="${id}" ${H.winners[i] === id ? 'selected' : ''}>${esc(lvName(lv.seats[H.seatOf[id]]))} (${H.pos[H.seatOf[id]]})</option>`).join('')}<option value="split" ${H.winners[i] === 'split' ? 'selected' : ''}>Split</option></select></label>`).join('')}
       <div class="row"><button type="button" class="act" id="lv-finish">Save hand</button><button type="button" class="linkbtn" id="lv-back">Back</button></div>` + log;
   }
 }
 /* the action bar: fold, check/call, bet/raise with presets and a slider, all in */
+/* once you've folded: one tap for the winner saves the hand */
+function lvOutBox(r) {
+  const H = lv.h, left = r.actors.filter(a => !r.folded.has(a.id));
+  return `<div class="lv-out"><p class="small"><b>You're out.</b> Who won? One tap saves the hand and skips the rest.</p><div class="row">${left.map(a => `<button type="button" class="act ghost" data-qwin="${a.id}">${esc(lvName(lv.seats[H.seatOf[a.id]]))} <span class="muted">${H.pos[H.seatOf[a.id]]}</span></button>`).join('')}<button type="button" class="linkbtn" id="lv-skiph">Don't log it, next hand</button></div></div>`;
+}
+const LV_KEYS = `<p class="small muted lv-keys">Keys: <kbd>F</kbd> fold · <kbd>C</kbd> check/call · type a number then <kbd>Enter</kbd> to bet/raise (in the units shown) · <kbd>H</kbd> ½ pot · <kbd>P</kbd> pot · <kbd>A</kbd> all in · <kbd>G</kbd> folds to you · <kbd>Z</kbd> undo · cards: type <kbd>K</kbd><kbd>S</kbd> for K♠, <kbd>T</kbd> for 10</p>`;
 function lvBar(host, s, cur, left, toCall) {
   const total = cur + left, canCheck = s.bet <= cur + 1e-9, minTo = Math.min(total, Math.max(s.bet + s.inc, s.bet > 0 ? 0 : +lv.bb)), pot = s.S.pot;
   const canRaise = total > s.bet + 1e-9 && total > minTo + 1e-9;
@@ -278,6 +320,7 @@ function lvBar(host, s, cur, left, toCall) {
     t = Math.min(total, Math.max(minTo, t)); exact = Math.round(t * 100) / 100; i = near(exact); if (ex) ex.value = ''; paint();
   });
   host.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { const t = +b.dataset.to; if (t >= total - 1e-9) return lvAct('allin', total); i = near(t); exact = Math.round(t * 100) / 100; if (ex) ex.value = ''; paint(); });
+  if (ex) ex.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (rb && exact != null) rb.click(); } else if (e.key === 'Escape') { ex.value = ''; exact = null; ex.blur(); paint(); } };
   if (ex) ex.oninput = () => { const v = parseFloat(ex.value.replace(/[^0-9.]/g, '')); exact = isNaN(v) ? null : Math.min(total, Math.max(minTo, lvFromDisp(v))); if (exact != null) i = near(exact); paint(); };
   host.querySelectorAll('[data-lva]').forEach(b => b.onclick = () => {
     const k = b.dataset.lva;
@@ -298,6 +341,9 @@ function lvWire() {
   el.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => lvMoveBtn(+b.dataset.mv));
   el.querySelectorAll('[data-win]').forEach(sel => sel.onchange = () => { lv.h.winners[+sel.dataset.win] = sel.value; lvSave(); });
   const on = (id, f) => { const x = $(id); if (x) x.onclick = f; };
+  on('lv-f2m', lvFoldToMe); on('lv-skiph', lvSkipHand);
+  el.querySelectorAll('[data-qwin]').forEach(b => b.onclick = () => lvQuickWin(b.dataset.qwin));
+  const au = $('lv-auto'); if (au) au.onchange = () => { lv.auto = au.checked; lvSave(); };
   on('lv-deal', lvStart); on('lv-undo', lvUndo); on('lv-pickb', lvDealPrompt); on('lv-skipb', lvSkipBoard); on('lv-finish', lvFinish);
   on('lv-back', () => { lv.h.stage = 'show'; lvSave(); lvRender(); });
   on('lv-cancel', () => { if (confirm('Stop this hand without logging it? Stacks stay as they were before it.')) lvCancel(); });
@@ -382,5 +428,31 @@ function lvSettings() {
   $('lv-x').onclick = () => dlg.close();
   dlg.showModal();
 }
+/* keyboard: for logging on a computer next to the game */
+document.addEventListener('keydown', e => {
+  const v = $('v-live'); if (!v || v.hidden || !lvCan() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('dialog[open]')) return;
+  const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+  if (typing) return;
+  const k = e.key.toLowerCase(), H = lv.h, click = sel => { const b = document.querySelector('#lv-panel ' + sel); if (b && !b.disabled) { e.preventDefault(); b.click(); return true; } return false; };
+  if (!H) { if (k === 'enter' || k === 'd' || k === 'n') { e.preventDefault(); lvStart(); } return; }
+  if (k === 'z' || k === 'backspace') { e.preventDefault(); return lvUndo(); }
+  if (H.stage === 'act') {
+    if (k === 'f') return click('[data-lva="fold"]');
+    if (k === 'c' || k === 'x' || k === 'k') return click('[data-lva="call"]') || click('[data-lva="check"]');
+    if (k === 'a') return click('[data-lva="allin"]');
+    if (k === 'g') return click('#lv-f2m');
+    if (k === 'h') return click('.bb-pre button[data-to]:first-child') ;
+    if (k === 'p') { const b = [...document.querySelectorAll('#lv-panel .bb-pre [data-to]')].find(x => x.textContent === 'Pot'); if (b) { e.preventDefault(); b.click(); } return; }
+    if (k === 'enter') return click('[data-lva="raise"]');
+    if (/^[0-9.]$/.test(k) || k === 'r' || k === 'b') {
+      const ex = document.querySelector('#lv-panel .lv-exact input'); if (!ex) return;
+      e.preventDefault(); ex.focus(); if (/^[0-9.]$/.test(k)) { ex.value += k; ex.dispatchEvent(new Event('input')); }
+    }
+    return;
+  }
+  if (H.stage === 'board' && k === 's') return click('#lv-skipb');
+  if ((H.stage === 'show' || H.stage === 'end') && k === 'enter') return click('#lv-finish');
+});
 function lvInit() { lvRender(); }
 window.addEventListener('appcfg', () => { if (typeof currentView !== 'undefined' && currentView === 'live') lvRender(); });

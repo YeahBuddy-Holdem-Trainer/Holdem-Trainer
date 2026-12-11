@@ -160,6 +160,20 @@ function lgPick(used, cb) {
   d.showModal();
 }
 $('lg-cards-grid').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; $('lg-cards').close(); if (lgPickCb) lgPickCb(+b.dataset.c); });
+/* type a card: rank (2-9, T or 10, J, Q, K, A) then suit (S, H, D, C) */
+let lgKeyRank = null;
+document.addEventListener('keydown', e => {
+  const d = $('lg-cards'); if (!d || !d.open || e.ctrlKey || e.metaKey || e.altKey) { lgKeyRank = null; return; }
+  const k = e.key.toLowerCase(), ranks = '23456789tjqka';
+  if (k === '1') { lgKeyRank = 8; e.preventDefault(); return; }               /* 10 typed as 1 0 */
+  if (k === '0' && lgKeyRank === 8) { e.preventDefault(); return; }
+  if (ranks.includes(k) && !(lgKeyRank != null && 'shdc'.includes(k))) { lgKeyRank = ranks.indexOf(k); e.preventDefault(); return; }
+  const su = 'shdc'.indexOf(k);
+  if (su >= 0 && lgKeyRank != null) {
+    e.preventDefault(); const b = $('lg-cards-grid').querySelector(`[data-c="${lgKeyRank * 4 + su}"]`); lgKeyRank = null;
+    if (b && !b.disabled) b.click();
+  }
+});
 $('lg-cards-clear').onclick = () => { $('lg-cards').close(); if (lgPickCb) lgPickCb(null); };
 function lgUsed(h) { return [...h.hero.cards, ...h.board, ...h.players.flatMap(p => p.cards || [])].filter(c => c != null); }
 const lgSlot = (c, key) => `<button type="button" class="lg-slot" data-slot="${key}" aria-label="${c == null ? 'Choose a card' : 'Change card'}">${c == null ? '<span class="card empty sm"></span>' : cardHTML(c, 'sm')}</button>`;
