@@ -271,7 +271,12 @@ function lvBar(host, s, cur, left, toCall) {
   const near = t => steps.reduce((a, v, k) => Math.abs(v - t) < Math.abs(steps[a] - t) ? k : a, 0);
   paint();
   if (rng) rng.oninput = () => { i = +rng.value; exact = null; if (ex) ex.value = ''; paint(); };
-  host.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { i = Math.max(0, Math.min(steps.length - 1, (exact != null ? near(exact) : i) + +b.dataset.st)); exact = null; if (ex) ex.value = ''; paint(); });
+  // − / + move the bet by one big blind (snapping to whole big blinds), not by a slider notch
+  host.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+    const bb = +lvBBnow() || +lv.bb || 1, d = +b.dataset.st, v = val();
+    let t = d > 0 ? (Math.floor(v / bb + 1e-9) + 1) * bb : (Math.ceil(v / bb - 1e-9) - 1) * bb;
+    t = Math.min(total, Math.max(minTo, t)); exact = Math.round(t * 100) / 100; i = near(exact); if (ex) ex.value = ''; paint();
+  });
   host.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { const t = +b.dataset.to; if (t >= total - 1e-9) return lvAct('allin', total); i = near(t); exact = Math.round(t * 100) / 100; if (ex) ex.value = ''; paint(); });
   if (ex) ex.oninput = () => { const v = parseFloat(ex.value.replace(/[^0-9.]/g, '')); exact = isNaN(v) ? null : Math.min(total, Math.max(minTo, lvFromDisp(v))); if (exact != null) i = near(exact); paint(); };
   host.querySelectorAll('[data-lva]').forEach(b => b.onclick = () => {
