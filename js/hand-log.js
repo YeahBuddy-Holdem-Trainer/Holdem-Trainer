@@ -192,6 +192,27 @@ $('lg-tabs').addEventListener('click', e => { const b = e.target.closest('[data-
 $('lg-new').onclick = () => lgOpenEditor(null);
 function lgGo(screen, id) { lg = { ...lg, screen, id, confirm: null }; lgRender(); window.scrollTo(0, 0); }
 
+/* ---------- grades: how well each street was played (the decision, not the result) ---------- */
+const LG_GR = { good: 'Good', ok: 'Questionable', bad: 'Mistake' };
+const LG_GR_RANK = { good: 1, ok: 2, bad: 3 };
+const LG_TAGS = ['Too tight first-in', 'Limped instead of raised', 'Bet only gets called by better', 'Missed value', 'Bad bet size',
+  'Miscounted outs', 'Called off light', 'Overplayed one pair', 'Bluffed a station', 'Gave up too easily', 'Other'];
+const lgGrade = (h, st) => (h.grade && h.grade[st] && LG_GR[h.grade[st].g]) ? h.grade[st] : null;
+function lgOverall(h) { let w = null; for (const [st] of LG_STREETS) { const g = lgGrade(h, st); if (g && (!w || LG_GR_RANK[g.g] > LG_GR_RANK[w])) w = g.g; } return w; }
+function lgDots(h) {
+  if (!h.grade) return '';
+  return `<span class="lg-dots" aria-label="Grades by street">${LG_STREETS.map(([st, label]) => { const g = lgGrade(h, st);
+    return `<i class="g-${g ? g.g : 'none'}" title="${label}: ${g ? LG_GR[g.g] : 'not played'}">${label[0]}</i>`; }).join('')}</span>`;
+}
+/* leaks: every questionable or mistaken street, by tag, with the cost in big blinds where known */
+function lgLeaks(list) {
+  const m = {};
+  for (const h of list) for (const [st] of LG_STREETS) { const g = lgGrade(h, st); if (!g || g.g === 'good' || !g.tag) continue;
+    const t = m[g.tag] || (m[g.tag] = { tag: g.tag, n: 0, bad: 0, cost: 0, hands: new Set() }); t.n++; if (g.g === 'bad') t.bad++; t.cost += +g.cost || 0; t.hands.add(h.id); }
+  return Object.values(m).sort((a, b) => b.cost - a.cost || b.n - a.n);
+}
+const lgCost = h => LG_STREETS.reduce((a, [st]) => { const g = lgGrade(h, st); return a + (g && g.g !== 'good' ? (+g.cost || 0) : 0); }, 0);
+
 /* ---------- hands list ---------- */
 function lgHandRow(h) {
   const r = lgReplay(h), names = h.players.map(p => lgName(h, p.pid)).join(', ');
@@ -199,21 +220,44 @@ function lgHandRow(h) {
   return `<button type="button" class="rp-item" data-hand="${h.id}">
     <span class="cards">${h.hero.cards.length ? cardsHTML(h.hero.cards, 'sm') : '<span class="card empty sm"></span><span class="card empty sm"></span>'}</span>
     <span><b>${esc(h.hero.pos || '?')} · ${h.game === 'cash' ? 'Cash' : 'Tournament'} ${lgAmt(+h.sb, h)}/${lgAmt(+h.bb, h)}</b>
-      <small>${lgDate(h.date)}${h.where ? ' · ' + esc(h.where) : ''}${names ? ' · vs ' + esc(names) : ''} · pot ${lgAmt(r.pot, h)}</small></span>
-    <span>${net}</span></button>`;
+      <small>${lgDate(h.date)}${h.where ? ' · ' + esc(h.where) : ''}${names ? ' · vs ' + esc(names) : ''} · pot ${lgAmt(r.pot, h)}</small>${lgDots(h)}</span>
+    <span class="lg-rnet">${net}${lgOverall(h) ? `<small class="lg-ov g-${lgOverall(h)}">${LG_GR[lgOverall(h)]}</small>` : ''}</span></button>`;
 }
 function lgHandsList(el) {
-  const list = lgHands.filter(h => !lg.filter || h.players.some(p => p.pid === lg.filter)).sort((a, b) => (b.date + b.t) > (a.date + a.t) ? 1 : -1);
+  const byPlayer = lgHands.filter(h => !lg.filter || h.players.some(p => p.pid === lg.filter));
+  const show = lg.show || 'all', tag = lg.tag || '';
+  let list = byPlayer.filter(h => {
+    const ov = lgOverall(h);
+    if (show === 'study' && !(ov === 'bad' || ov === 'ok')) return false;
+    if (show === 'good' && ov !== 'good') return false;
+    if (show === 'none' && ov) return false;
+    if (tag && !LG_STREETS.some(([st]) => { const g = lgGrade(h, st); return g && g.g !== 'good' && g.tag === tag; })) return false;
+    return true;
+  }).sort((a, b) => (b.date + b.t) > (a.date + a.t) ? 1 : -1);
+  if (show === 'study') list.sort((a, b) => LG_GR_RANK[lgOverall(b)] - LG_GR_RANK[lgOverall(a)] || lgCost(b) - lgCost(a));
+  const graded = byPlayer.filter(h => lgOverall(h)), leaks = lgLeaks(byPlayer).slice(0, 6);
+  const cnt = k => byPlayer.filter(h => lgOverall(h) === k).length;
+  const leakBox = graded.length ? `<div class="lg-leaks">
+      <p class="small"><b>${graded.length} graded hand${graded.length === 1 ? '' : 's'}:</b> <span class="g-good">● ${cnt('good')} good</span> · <span class="g-ok">● ${cnt('ok')} questionable</span> · <span class="g-bad">● ${cnt('bad')} with a mistake</span></p>
+      ${leaks.length ? `<p class="small muted" style="margin:6px 0 4px">Your top leaks (tap one to see its hands)</p><div class="lg-tags">${leaks.map(t => `<button type="button" class="lg-tag ${t.tag === tag ? 'on' : ''}" data-tag="${esc(t.tag)}">${esc(t.tag)} <span class="muted">${t.hands.size} hand${t.hands.size === 1 ? '' : 's'}${t.cost ? ` · ${fmtBB(t.cost)} BB` : ''}</span></button>`).join('')}</div>` : ''}
+    </div>` : '';
+  const showSel = graded.length ? `<label class="field inline" for="lg-show"><span>Show</span><select id="lg-show">
+      ${[['all', 'All hands'], ['study', 'Needs study'], ['good', 'Played well'], ['none', 'Not graded']].map(([v, l]) => `<option value="${v}" ${v === show ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
   const opts = `<option value="">All players</option>` + lgPlayers.slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}" ${p.id === lg.filter ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   const tot = list.reduce((a, h) => a + (+h.net || 0), 0), sameUnits = list.length && list.every(h => h.game === list[0].game);
   el.innerHTML = `<div class="panel">
     <div class="row" style="justify-content:space-between"><h2 class="ph">Your hands</h2>
-      ${lgPlayers.length ? `<label class="field inline" for="lg-filter"><span>Played with</span><select id="lg-filter">${opts}</select></label>` : ''}</div>
+      <span class="row" style="gap:8px">${showSel}${lgPlayers.length ? `<label class="field inline" for="lg-filter"><span>Played with</span><select id="lg-filter">${opts}</select></label>` : ''}</span></div>
+    ${leakBox}
+    ${tag ? `<p class="small">Showing hands tagged <b>${esc(tag)}</b> · <button type="button" class="linkbtn" id="lg-untag">show all</button></p>` : ''}
     ${list.length ? `<p class="small muted">${list.length} hand${list.length === 1 ? '' : 's'}${sameUnits && cfg.units !== 'bb' ? ` · net ${lgSigned(tot, list[0])}` : ''}</p>
       <div class="rp-list" style="max-height:none">${list.map(lgHandRow).join('')}</div>`
-      : `<p class="small muted">${lgHands.length ? 'No hands with that player yet.' : 'No hands logged yet. Choose <b>Log a hand</b> after a hand you want to remember: a big pot, a tough spot, or a hand against a regular.'}</p>`}
+      : `<p class="small muted">${lgHands.length ? (byPlayer.length ? 'No hands match.' : 'No hands with that player yet.') : 'No hands logged yet. Choose <b>Log a hand</b> after a hand you want to remember: a big pot, a tough spot, or a hand against a regular.'}</p>`}
   </div>`;
   const f = $('lg-filter'); if (f) f.onchange = () => { lg.filter = f.value; lgRender(); };
+  const sh = $('lg-show'); if (sh) sh.onchange = () => { lg.show = sh.value; lgRender(); };
+  el.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { lg.tag = lg.tag === b.dataset.tag ? '' : b.dataset.tag; lgRender(); });
+  const ut = $('lg-untag'); if (ut) ut.onclick = () => { lg.tag = ''; lgRender(); };
 }
 $('lg-body').addEventListener('click', e => {
   const h = e.target.closest('[data-hand]'); if (h) { lgGo('hand', h.dataset.hand); return; }
@@ -248,16 +292,59 @@ function lgHandPage(el) {
     ${shown.length ? `<div class="lg-street"><h3>Showdown</h3>${shown.map(p => `<p><b>${esc(lgName(h, p.pid))}</b> showed <span class="cards" style="display:inline-flex;vertical-align:middle">${cardsHTML(p.cards.filter(c => c != null), 'sm')}</span></p>`).join('')}</div>` : ''}
     <p class="small"><b>Final pot ${lgAmt(r.pot, h)}</b> · you put in ${lgAmt(r.put.hero || 0, h)}</p>
     ${lgAutoRes(h, r).includes('lg-pots') ? `<div class="lg-street"><h3>Pots</h3>${lgAutoRes(h, r).replace(/<p class="small muted">Worked out[^<]*<\/p>/, '')}</div>` : ''}
+    ${lgGradesHTML(h, r)}
     ${lgReviewHTML(h, r)}
     ${h.notes ? `<div class="lg-note">${esc(h.notes).replace(/\n/g, '<br>')}</div>` : ''}
     <div class="row"><button type="button" class="act" id="lg-edit">Edit</button>
       <button type="button" class="act ghost" id="lg-del">${lg.confirm === h.id ? 'Tap again to delete' : 'Delete'}</button></div>
   </div>`;
   $('lg-back').onclick = () => lgGo('list');
+  lgWireGrades(h);
   $('lg-edit').onclick = () => lgOpenEditor(h);
   $('lg-del').onclick = () => {
     if (lg.confirm !== h.id) { lg.confirm = h.id; lgRender(); return; }
     lgHands = lgHands.filter(x => x.id !== h.id); lgSaveHands(); lgGo('list');
+  };
+}
+
+/* ---------- grades on a hand ---------- */
+const lgPlayedStreets = (h, r) => LG_STREETS.filter(([st]) => r.streets[st].rows.some(x => x.who === 'hero')).map(([st]) => st);
+function lgGradesHTML(h, r) {
+  const played = lgPlayedStreets(h, r), sts = LG_STREETS.filter(([st]) => played.includes(st) || lgGrade(h, st));
+  if (lg.gradeEdit === h.id) {
+    return `<div class="lg-street lg-grades"><h3>Grade this hand</h3>
+      <p class="small muted">Grade the decision, not the result: a good call that lost is still good.</p>
+      ${sts.map(([st, label]) => { const g = lgGrade(h, st) || {};
+        return `<div class="lg-gedit" data-st="${st}"><b>${label}</b>
+          <div class="seg" role="group" aria-label="${label} grade">${[['', 'None'], ...Object.entries(LG_GR)].map(([v, l]) => `<button type="button" data-g="${v}" aria-pressed="${(g.g || '') === v}" class="${v ? 'g-' + v : ''}">${l}</button>`).join('')}</div>
+          <div class="lg-gmore" ${g.g && g.g !== 'good' ? '' : 'hidden'}>
+            <label class="field"><span>Leak</span><select data-f="tag"><option value="">Choose…</option>${LG_TAGS.map(t => `<option ${t === g.tag ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+            <label class="field"><span>Cost (BB, rough)</span><input type="text" inputmode="decimal" data-f="cost" value="${g.cost ?? ''}"></label>
+          </div>
+          <label class="field"><span>Why</span><input type="text" data-f="why" value="${esc(g.why || '')}" placeholder="One line"></label></div>`; }).join('')}
+      <div class="row"><button type="button" class="act" id="lg-gsave">Save grades</button><button type="button" class="act ghost" id="lg-gcancel">Cancel</button></div></div>`;
+  }
+  if (!h.grade) return sts.length ? `<div class="row"><button type="button" class="act ghost" id="lg-gedit">Grade this hand</button></div>` : '';
+  return `<div class="lg-street lg-grades"><h3>How you played it <span class="muted small">· graded by ${h.grade.by === 'you' ? 'you' : h.grade.by === 'both' ? 'Claude, adjusted by you' : 'Claude'}</span></h3>
+    ${sts.map(([st, label]) => { const g = lgGrade(h, st);
+      return `<div class="lg-grow"><span class="lg-badge g-${g ? g.g : 'none'}">${label}: ${g ? LG_GR[g.g] : 'not graded'}</span>
+        ${g && (g.why || g.tag) ? `<span class="small">${g.why ? esc(g.why) : ''}${g.tag && g.g !== 'good' ? ` <span class="lg-tag sm">${esc(g.tag)}${+g.cost ? ` · ${fmtBB(+g.cost)} BB` : ''}</span>` : ''}</span>` : ''}</div>`; }).join('')}
+    <button type="button" class="linkbtn" id="lg-gedit">Change grades</button></div>`;
+}
+function lgWireGrades(h) {
+  const ed = $('lg-gedit'); if (ed) ed.onclick = () => { lg.gradeEdit = h.id; lgRender(); };
+  const c = $('lg-gcancel'); if (c) c.onclick = () => { lg.gradeEdit = null; lgRender(); };
+  document.querySelectorAll('.lg-gedit').forEach(box => box.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    box.querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); box.querySelector('.lg-gmore').hidden = !(b.dataset.g && b.dataset.g !== 'good'); }));
+  const sv = $('lg-gsave'); if (sv) sv.onclick = () => {
+    const g = { ...(h.grade || {}) }; let any = false;
+    document.querySelectorAll('.lg-gedit').forEach(box => { const st = box.dataset.st, v = (box.querySelector('[data-g][aria-pressed="true"]') || {}).dataset?.g || '';
+      if (!v) { delete g[st]; return; } any = true;
+      const f = k => (box.querySelector(`[data-f="${k}"]`) || {}).value || '';
+      g[st] = { g: v, why: f('why').trim(), ...(v !== 'good' ? { tag: f('tag'), cost: f('cost') === '' ? '' : +f('cost') || 0 } : {}) }; });
+    g.by = h.grade && h.grade.by && h.grade.by !== 'you' ? 'both' : 'you';
+    if (any) h.grade = g; else delete h.grade;
+    lgSaveHands(); lg.gradeEdit = null; lgRender();
   };
 }
 

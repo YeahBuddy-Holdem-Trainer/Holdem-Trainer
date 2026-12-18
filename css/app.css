@@ -885,3 +885,23 @@ kbd{display:inline-block;min-width:1.4em;padding:0 .35em;border:1px solid var(--
 .lv-out .row{flex-wrap:wrap;gap:6px}
 .lv-out .act{margin:0;padding:8px 12px}
 .lv-auto{display:flex;align-items:center;gap:6px;margin:8px 0}
+
+/* hand log: grades */
+.g-good{color:var(--good)}.g-ok{color:#b8860b}.g-bad{color:var(--bad)}
+.lg-dots{display:flex;gap:3px;margin-top:4px}
+.lg-dots i{font-style:normal;font:700 10px/16px ui-sans-serif,system-ui;width:16px;height:16px;border-radius:50%;text-align:center;color:#fff;background:#cfc8b4}
+.lg-dots i.g-good{background:var(--good)}.lg-dots i.g-ok{background:#d4a017}.lg-dots i.g-bad{background:var(--bad)}.lg-dots i.g-none{background:transparent;color:var(--muted,#999);border:1px dashed #cfc8b4;line-height:14px}
+.lg-rnet{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.lg-ov{font-weight:600;font-size:11px}
+.lg-leaks{background:var(--sand);border-radius:12px;padding:10px 12px;margin:6px 0 10px}
+.lg-tags{display:flex;flex-wrap:wrap;gap:6px}
+.lg-tag{border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer;color:inherit}
+.lg-tag.on{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
+.lg-tag.sm{font-size:11px;padding:1px 8px;cursor:default;white-space:nowrap}
+.lg-grades .lg-grow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:6px 0}
+.lg-badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;color:#fff;background:#bbb;white-space:nowrap}
+.lg-badge.g-good{background:var(--good);color:#fff}.lg-badge.g-ok{background:#d4a017;color:#fff}.lg-badge.g-bad{background:var(--bad);color:#fff}
+.lg-gedit{border-top:1px solid var(--line);padding:8px 0}
+.lg-gedit .seg{margin:6px 0}
+.lg-gedit .seg button.g-good[aria-pressed="true"]{background:var(--good);color:#fff}.lg-gedit .seg button.g-ok[aria-pressed="true"]{background:#d4a017;color:#fff}.lg-gedit .seg button.g-bad[aria-pressed="true"]{background:var(--bad);color:#fff}
+.lg-gmore{display:grid;grid-template-columns:1fr 1fr;gap:8px}
