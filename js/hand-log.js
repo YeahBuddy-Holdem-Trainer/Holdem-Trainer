@@ -641,9 +641,11 @@ function lgReviewHTML(h, r) {
         const win = Math.min(x.potBefore, x.winnable), price = x.need / (win + x.need), opp = x.liveBefore.filter(id => id !== 'hero'), oppCards = opp.map(cardsOf);
         let txt = `You faced ${lgShow(x.need, h)} to win ${lgShow(win, h)}${win < x.potBefore - 1e-6 ? ' (the most you could win with your stack)' : ''}: you needed <b>${lgPct(price)}</b> equity to ${x.act === 'fold' ? 'call' : 'break even'}.`, tone = '';
         if (heroCards.length === 2 && oppCards.every(c => c.length === 2) && (si === 0 || board.length === [0, 3, 4, 5][si])) {
-          const e = lgEq([heroCards, ...oppCards], board)[0], good = e >= price;
-          txt += ` Against the cards shown you had <b>${lgPct(e)}</b>, so ${x.act === 'fold' ? (good ? 'calling would have made money by chip math.' : 'folding was right.') : (good ? 'calling made money by chip math.' : 'calling lost money by chip math.')}`;
-          tone = (x.act === 'fold') === good ? 'warn' : 'good';
+          const e = lgEq([heroCards, ...oppCards], board)[0];
+          /* the cards shown are hindsight: say what happened, then judge the decision against a range, not those two cards */
+          txt += ` Against the cards ${opp.length > 1 ? 'they' : 'he'} showed you had <b>${lgPct(e)}</b>. That's how this hand turned out, not whether the ${x.act === 'fold' ? 'fold' : 'call'} was right, because you couldn't see ${opp.length > 1 ? 'their' : 'his'} cards. `
+            + `Judge it by ${opp.length > 1 ? 'their' : 'his'} range: calling breaks even if about <b>${lgPct(price)}</b> of the hands ${opp.length > 1 ? 'they' : 'he'}'d play this way are worse than yours`
+            + `${price * 2 < 1 ? `, or about <b>${lgPct(Math.min(1, price * 2))}</b> are hands you split the pot with` : ''}.`;
         }
         if (tour && x.act !== 'fold' && x.allin) txt += ' In a tournament, calling for your whole stack needs more than chip math: close calls are folds when busting costs you the tournament.';
         add(tone, `${label}: ${x.act === 'fold' ? 'you folded' : x.act === 'call' ? 'you called' : 'you went all in'}`, txt);
