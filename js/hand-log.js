@@ -254,6 +254,10 @@ function lgHandsList(el) {
       <div class="rp-list" style="max-height:none">${list.map(lgHandRow).join('')}</div>`
       : `<p class="small muted">${lgHands.length ? (byPlayer.length ? 'No hands match.' : 'No hands with that player yet.') : 'No hands logged yet. Choose <b>Log a hand</b> after a hand you want to remember: a big pot, a tough spot, or a hand against a regular.'}</p>`}
   </div>`;
+  el.querySelector('.panel').insertAdjacentHTML('beforeend', `<div class="lg-imp"><button type="button" class="linkbtn" id="lg-imp">Import hands from a file</button>
+    <input type="file" id="lg-impf" accept=".json,application/json" hidden><div id="lg-impbox"></div></div>`);
+  $('lg-imp').onclick = () => $('lg-impf').click();
+  $('lg-impf').onchange = e => { const file = e.target.files[0]; if (file) file.text().then(lgImportPreview).catch(() => { $('lg-impbox').innerHTML = '<p class="small bad">Couldn\'t read that file.</p>'; }); };
   const f = $('lg-filter'); if (f) f.onchange = () => { lg.filter = f.value; lgRender(); };
   const sh = $('lg-show'); if (sh) sh.onchange = () => { lg.show = sh.value; lgRender(); };
   el.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { lg.tag = lg.tag === b.dataset.tag ? '' : b.dataset.tag; lgRender(); });
@@ -263,6 +267,48 @@ $('lg-body').addEventListener('click', e => {
   const h = e.target.closest('[data-hand]'); if (h) { lgGo('hand', h.dataset.hand); return; }
   const p = e.target.closest('[data-player]'); if (p) { lg.tab = 'players'; lgGo('player', p.dataset.player); }
 });
+
+/* ---------- import: hands logged for you elsewhere (for example dictated to Claude), as a file ----------
+   {kind:'holdem-log-import', players:[{name, style}], replaceWhere:'…', hands:[…]}
+   A player in a hand can be written as 'name:<player name>'; a hand with an id you already have replaces it. */
+let lgImp = null;
+function lgImportPreview(text) {
+  const box = $('lg-impbox');
+  let d; try { d = JSON.parse(text); } catch (e) { box.innerHTML = '<p class="small bad">That file isn\'t a hand-log import.</p>'; return; }
+  if (!d || d.kind !== 'holdem-log-import' || !Array.isArray(d.hands)) { box.innerHTML = '<p class="small bad">That file isn\'t a hand-log import.</p>'; return; }
+  const ids = new Set(lgHands.map(h => h.id)), rep = d.replaceWhere ? lgHands.filter(h => h.where === d.replaceWhere).length : 0;
+  const upd = d.hands.filter(h => h.id && ids.has(h.id) && !(d.replaceWhere && h.where === d.replaceWhere)).length;
+  const newPl = (d.players || []).filter(p => !lgPlayers.some(x => x.name.toLowerCase() === p.name.toLowerCase()));
+  lgImp = d;
+  box.innerHTML = `<div class="lg-impprev"><p class="small"><b>${esc(d.title || 'Import')}</b></p><ul class="small">
+    ${d.replaceWhere ? `<li>Replaces the ${rep} hand${rep === 1 ? '' : 's'} from <b>${esc(d.replaceWhere)}</b></li>` : ''}
+    <li>${d.hands.length - upd} hand${d.hands.length - upd === 1 ? '' : 's'} to add${upd ? `, ${upd} to update` : ''}</li>
+    ${newPl.length ? `<li>New players: ${newPl.map(p => esc(p.name)).join(', ')}</li>` : ''}</ul>
+    <div class="row"><button type="button" class="act" id="lg-impgo">Import</button><button type="button" class="act ghost" id="lg-impno">Cancel</button></div></div>`;
+  $('lg-impno').onclick = () => { lgImp = null; box.innerHTML = ''; $('lg-impf').value = ''; };
+  $('lg-impgo').onclick = lgImportApply;
+}
+function lgImportApply() {
+  const d = lgImp; if (!d) return;
+  for (const p of d.players || []) if (!lgPlayers.some(x => x.name.toLowerCase() === p.name.toLowerCase()))
+    lgPlayers.push({ id: newId(), name: p.name, style: p.style || 'Unknown', notes: [], t: Date.now() });
+  const idOf = v => { if (typeof v !== 'string' || !v.startsWith('name:')) return v; const n = v.slice(5).toLowerCase(), p = lgPlayers.find(x => x.name.toLowerCase() === n); return p ? p.id : 'unk:' + n; };
+  const fix = k => k.startsWith('p|') ? (([, id, i]) => `p|${idOf(id)}|${i}`)(k.split('|')) : k;
+  if (d.replaceWhere) lgHands = lgHands.filter(h => h.where !== d.replaceWhere);
+  let n = 0;
+  for (const raw of d.hands) {
+    const h = JSON.parse(JSON.stringify(raw));
+    h.players.forEach(p => { p.pid = idOf(p.pid); });
+    for (const st in h.streets) h.streets[st].forEach(a => { a.who = idOf(a.who); });
+    if (h.sg) h.sg = h.sg.map(fix);
+    if (!h.id) h.id = newId(); if (!h.t) h.t = Date.now() + n;
+    if (h.net === '' || h.net == null) { try { const r = lgReplay(h); h.net = r.net.hero != null ? String(Math.round(r.net.hero * 100) / 100) : ''; } catch (e) { h.net = ''; } }
+    const i = lgHands.findIndex(x => x.id === h.id); if (i >= 0) lgHands[i] = h; else lgHands.push(h);
+    n++;
+  }
+  lgSavePlayers(); lgSaveHands(); lgImp = null;
+  lgRender(); const b = $('lg-impbox'); if (b) b.innerHTML = `<p class="small good">Imported ${n} hand${n === 1 ? '' : 's'}.</p>`;
+}
 
 /* ---------- one hand ---------- */
 function lgHandPage(el) {
