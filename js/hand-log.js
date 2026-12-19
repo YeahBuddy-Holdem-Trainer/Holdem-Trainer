@@ -288,6 +288,7 @@ function lgHandPage(el) {
     ${h.players.length ? `<div class="lg-chips">${h.players.map(p => { const pl = lgPlayer(p.pid);
       if (lgIsUnk(p.pid)) return `<span class="lg-chip"><b>Unknown player</b> ${p.pos || ''}${p.stack ? ' · ' + lgAmt(lgU(h, p.stack), h) : ''}</span>`;
       return `<button type="button" class="lg-chip" data-player="${p.pid}"><b>${esc(pl ? pl.name : 'Removed player')}</b> ${p.pos || ''}${p.stack ? ' · ' + lgAmt(lgU(h, p.stack), h) : ''}${pl && pl.style && pl.style !== 'Unknown' ? `<small>${esc(pl.style)}</small>` : ''}</button>`; }).join('')}</div>` : ''}
+    ${lgSgNote(h)}
     ${streets}
     ${shown.length ? `<div class="lg-street"><h3>Showdown</h3>${shown.map(p => `<p><b>${esc(lgName(h, p.pid))}</b> showed <span class="cards" style="display:inline-flex;vertical-align:middle">${cardsHTML(p.cards.filter(c => c != null), 'sm')}</span></p>`).join('')}</div>` : ''}
     <p class="small"><b>Final pot ${lgAmt(r.pot, h)}</b> · you put in ${lgAmt(r.put.hero || 0, h)}</p>
@@ -305,6 +306,16 @@ function lgHandPage(el) {
     if (lg.confirm !== h.id) { lg.confirm = h.id; lgRender(); return; }
     lgHands = lgHands.filter(x => x.id !== h.id); lgSaveHands(); lgGo('list');
   };
+}
+
+/* suits you didn't know: set when logging so they make no flush or flush draw */
+function lgSgNote(h) {
+  if (!h.sg || !h.sg.length) return '';
+  const name = c => c == null ? '' : rankTxt(c >> 2) + SYM[c & 3];
+  const parts = h.sg.map(k => { if (k[0] === 'h') return 'your ' + name(h.hero.cards[+k.slice(1)]);
+    if (k[0] === 'b') return ['flop', 'flop', 'flop', 'turn', 'river'][+k.slice(1)] + ' ' + name(h.board[+k.slice(1)]);
+    const [, pid, i] = k.split('|'), pl = h.players.find(p => p.pid === pid); return pl ? lgName(h, pid) + ' ' + name((pl.cards || [])[+i]) : ''; }).filter(Boolean);
+  return `<p class="small muted lg-sg">Suits not known: ${parts.join(', ')}. They're set so they don't make flushes or flush draws.</p>`;
 }
 
 /* ---------- grades on a hand ---------- */
@@ -563,7 +574,7 @@ function lgPlayersList(el) {
     </form>
     ${list.length ? `<div class="rp-list" style="max-height:none">${list.map(p => { const s = lgStats(p.id), last = (p.notes || []).slice(-1)[0];
       return `<button type="button" class="rp-item" data-player="${p.id}"><span class="lg-av">${esc(p.name.trim()[0] || '?').toUpperCase()}</span>
-        <span><b>${esc(p.name)}</b><small>${esc(p.style || 'Unknown')} · ${s.n} hand${s.n === 1 ? '' : 's'} · ${(p.notes || []).length} note${(p.notes || []).length === 1 ? '' : 's'}${last ? ' · “' + esc(last.text.slice(0, 50)) + (last.text.length > 50 ? '…' : '') + '”' : ''}</small></span></button>`; }).join('')}</div>`
+        <span><b>${esc(p.name)}</b><small>${esc(p.style || 'Unknown')}${typeof vlPredict === 'function' ? ` · predicted ${esc(VS[vlPredict(p.id).key].name)}` : ''} · ${s.n} hand${s.n === 1 ? '' : 's'} · ${(p.notes || []).length} note${(p.notes || []).length === 1 ? '' : 's'}${last ? ' · “' + esc(last.text.slice(0, 50)) + (last.text.length > 50 ? '…' : '') + '”' : ''}</small></span></button>`; }).join('')}</div>`
       : '<p class="small muted">No players yet. Add the people you play with, or add them while logging a hand.</p>'}
   </div>`;
   $('lg-addpl').onclick = () => { $('lg-plnew').hidden = false; $('lg-nn').focus(); };
@@ -578,8 +589,11 @@ function lgPlayerPage(el) {
     <div class="row"><button type="button" class="linkbtn" id="lg-pback">← All players</button></div>
     <div class="lg-grid">
       <label class="field" for="lg-pname"><span>Name</span><input type="text" id="lg-pname" value="${esc(p.name)}"></label>
-      <label class="field" for="lg-pstyle"><span>Style</span><select id="lg-pstyle">${LG_STYLES.map(s => `<option ${s === p.style ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <label class="field" for="lg-pstyle"><span>Your label</span><select id="lg-pstyle">${LG_STYLES.map(s => `<option ${s === p.style ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     </div>
+    ${typeof vlPredict === 'function' ? (() => { const pr = vlPredict(p.id); return `<div class="lg-pred"><span class="small muted">Predicted style from your logged hands</span>
+      <button type="button" class="vl-predbtn" id="lg-pred" aria-expanded="false"><b>${VS[pr.key].name}</b> <span class="muted">· ${pr.conf === 'none' ? 'no hands yet' : pr.conf + ' confidence'} · tap for why</span></button>
+      <div id="lg-predwhy" hidden>${vlReasonHTML(p.id)}</div></div>`; })() : ''}
     <h3>Notes</h3>
     <form id="lg-noteform" class="lg-noteform"><label class="field" for="lg-note"><span>Add a note</span><textarea id="lg-note" rows="2" placeholder="Opens wide on the button, folds to 3-bets"></textarea></label>
       <div class="row"><button type="submit" class="act">Add note</button></div></form>
@@ -589,6 +603,7 @@ function lgPlayerPage(el) {
     <div class="row"><button type="button" class="act ghost" id="lg-pdel">${lg.confirm === p.id ? 'Tap again to delete this player' : 'Delete player'}</button></div>
   </div>`;
   $('lg-pback').onclick = () => lgGo('list');
+  const pb = $('lg-pred'); if (pb) pb.onclick = () => { const w = $('lg-predwhy'); w.hidden = !w.hidden; pb.setAttribute('aria-expanded', !w.hidden); };
   $('lg-pname').onchange = () => { const v = $('lg-pname').value.trim(); if (v) { p.name = v; lgSavePlayers(); } };
   $('lg-pstyle').onchange = () => { p.style = $('lg-pstyle').value; lgSavePlayers(); };
   $('lg-noteform').onsubmit = e => { e.preventDefault(); const t = $('lg-note').value.trim(); if (!t) return;
@@ -640,13 +655,10 @@ function lgReviewHTML(h, r) {
       if (x.need > 0 && (x.act === 'call' || x.act === 'fold' || (aggr && x.allin))) {
         const win = Math.min(x.potBefore, x.winnable), price = x.need / (win + x.need), opp = x.liveBefore.filter(id => id !== 'hero'), oppCards = opp.map(cardsOf);
         let txt = `You faced ${lgShow(x.need, h)} to win ${lgShow(win, h)}${win < x.potBefore - 1e-6 ? ' (the most you could win with your stack)' : ''}: you needed <b>${lgPct(price)}</b> equity to ${x.act === 'fold' ? 'call' : 'break even'}.`, tone = '';
-        if (heroCards.length === 2 && oppCards.every(c => c.length === 2) && (si === 0 || board.length === [0, 3, 4, 5][si])) {
-          const e = lgEq([heroCards, ...oppCards], board)[0];
-          /* the cards shown are hindsight: say what happened, then judge the decision against a range, not those two cards */
-          txt += ` Against the cards ${opp.length > 1 ? 'they' : 'he'} showed you had <b>${lgPct(e)}</b>. That's how this hand turned out, not whether the ${x.act === 'fold' ? 'fold' : 'call'} was right, because you couldn't see ${opp.length > 1 ? 'their' : 'his'} cards. `
-            + `Judge it by ${opp.length > 1 ? 'their' : 'his'} range: calling breaks even if about <b>${lgPct(price)}</b> of the hands ${opp.length > 1 ? 'they' : 'he'}'d play this way are worse than yours`
-            + `${price * 2 < 1 ? `, or about <b>${lgPct(Math.min(1, price * 2))}</b> are hands you split the pot with` : ''}.`;
-        }
+        const boardReady = si === 0 || board.length === [0, 3, 4, 5][si];
+        let actual = null;
+        if (heroCards.length === 2 && oppCards.every(c => c.length === 2) && boardReady) actual = lgEq([heroCards, ...oppCards], board)[0];
+        if (heroCards.length === 2 && boardReady && typeof vlBlockHTML === 'function') { try { txt += vlBlockHTML(h, r, st, rows.indexOf(x), price, actual); } catch (e) { console.warn(e); } }
         if (tour && x.act !== 'fold' && x.allin) txt += ' In a tournament, calling for your whole stack needs more than chip math: close calls are folds when busting costs you the tournament.';
         add(tone, `${label}: ${x.act === 'fold' ? 'you folded' : x.act === 'call' ? 'you called' : 'you went all in'}`, txt);
       }
@@ -682,6 +694,6 @@ function lgReviewHTML(h, r) {
     add(n >= 0 ? 'good' : 'bad', 'Result', `You ${n >= 0 ? 'won' : 'lost'} ${lgBoth(Math.abs(n), h)}${bust ? ' and were eliminated' : ''}.${r.pots.length > 1 ? ` ${r.pots.map((p, i) => `${i ? 'Side pot' : 'Main pot'} ${lgShow(p.amt, h)}: ${p.winners ? p.winners.map(w => esc(lgName(h, w))).join(' and ') : '?'}`).join('; ')}.` : ''}`);
   }
   if (!items.length) return `<div class="lg-review"><h3>Review this hand</h3><p class="small muted">Add your cards and the action to see a review.</p></div>`;
-  return `<div class="lg-review"><h3>Review this hand</h3><ol>${items.map(i => `<li class="lg-rv ${i.tone || ''}"><b>${i.title}</b> <span>${i.text}</span></li>`).join('')}</ol>
-    <p class="small muted">Equity is against the cards shown. Sizes are guidelines, not rules.</p></div>`;
+  return `<div class="lg-review"><h3>Review this hand</h3><ol>${items.map(i => `<li class="lg-rv ${i.tone || ''}"><b>${i.title}</b> <div class="lg-rvt">${i.text}</div></li>`).join('')}</ol>
+    <p class="small muted">Ranges are models of each player type, built from the action, not facts. Sizes are guidelines, not rules.</p></div>`;
 }

@@ -905,3 +905,25 @@ kbd{display:inline-block;min-width:1.4em;padding:0 .35em;border:1px solid var(--
 .lg-gedit .seg{margin:6px 0}
 .lg-gedit .seg button.g-good[aria-pressed="true"]{background:var(--good);color:#fff}.lg-gedit .seg button.g-ok[aria-pressed="true"]{background:#d4a017;color:#fff}.lg-gedit .seg button.g-bad[aria-pressed="true"]{background:var(--bad);color:#fff}
 .lg-gmore{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* hand review: equity against player-type ranges */
+.lg-rvt{display:block}
+.vl-eq{margin-top:8px;padding:8px 10px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px}
+.vl-eq>p{margin:0 0 6px}
+.vl-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+.vl-row:first-of-type{border-top:0}
+.vl-lab select{max-width:100%;font-size:13px;padding:3px 6px}
+.vl-v{font:700 14px/1 ui-sans-serif,system-ui;min-width:52px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--sand);color:inherit;cursor:pointer;text-decoration:underline dotted}
+.vl-v0{font-size:14px;min-width:52px;text-align:center}
+.vl-z{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;min-width:44px;text-align:center}
+.vl-z.call{background:var(--good)}.vl-z.fold{background:var(--bad)}.vl-z.close{background:#d4a017}
+.vl-hind{opacity:.8}
+.vl-range{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.vl-grid{display:grid;grid-template-columns:repeat(13,1fr);gap:1px;max-width:420px;font:600 9px/1 ui-monospace,monospace}
+.vl-grid span{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bad) calc(var(--f)*100%),#f1ede2);color:#333;border-radius:2px}
+.vl-grid span.hi{color:#fff}
+.vl-groups{margin-top:6px}
+.lg-pred{margin:8px 0 12px}
+.vl-predbtn{display:block;width:100%;text-align:left;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sand);color:inherit;cursor:pointer;font-size:14px}
+.vl-why{margin-top:8px}.vl-why ul{margin:4px 0 8px;padding-left:18px}.vl-why li{margin:3px 0}
+.card.xs{transform:scale(.8);transform-origin:left center;margin-right:-6px}
+.lg-sg{margin:4px 0 8px}
